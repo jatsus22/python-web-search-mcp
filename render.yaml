@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: python-web-search-mcp
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: MCP_HOST
+        value: 0.0.0.0
+      - key: GOOGLE_CX
+        value: 871edc6cb49394af9
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: SCRAPER_SERVICE_TOKEN
+        sync: false
