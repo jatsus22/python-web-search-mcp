@@ -12,7 +12,13 @@ Independent Python MCP server for **Google Custom Search** and Python-only publi
 
 MCP tools: `connection_status`, `google_search`, `scrape_page`, `scrape_pages` (up to 20), and `search_and_scrape`.
 
-This scraper does **not** render JavaScript. It only accesses public HTTPS resources and reports publisher restrictions, including HTTP 403, instead of claiming success. Publishing the source does not bypass such restrictions.
+This scraper does **not** render JavaScript. It only accesses public HTTPS resources and reports publisher restrictions, including HTTP 403. Publishing the source does not bypass such restrictions.
+
+### Official documentation fallback
+
+When `https://6sense.com/platform/revvyai` returns HTTP 403, extraction makes one independent request to the publicly accessible, publisher-owned `https://support.6sense.com/docs/revvyai-in-sales-intelligence`. The fallback is limited to this curated RevvyAI URL mapping; arbitrary sites returning 403 remain restricted. The implementation does not attempt to defeat a publisher's access controls.
+
+Successful fallback responses retain the requested URL in `url`, identify the actual alternative in `fallback_source_url`, and carry `original_http_status: 403`, `source_type: official_documentation_fallback`, and `fallback_used: true`. The `http_status` describes the **alternative document**, not the blocked original. If the alternative fails, the original `restricted` result is retained with `fallback_attempted_url` and `fallback_status` metadata. Consumers should attribute retrieved text to the alternative document, never the original page.
 
 ## Publish public source on GitHub
 

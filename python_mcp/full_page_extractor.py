@@ -16,6 +16,20 @@ from html.parser import HTMLParser
 _DNS_CACHE={}
 _DNS_LOCK=threading.RLock()
 
+# Curated, topic-matched publisher-owned alternatives. A 403 is not bypassed:
+# the substitute document is fetched independently and labeled as a fallback.
+_OFFICIAL_FALLBACKS = {
+    ('6sense.com', '/platform/revvyai'):
+        'https://support.6sense.com/docs/revvyai-in-sales-intelligence',
+    ('www.6sense.com', '/platform/revvyai'):
+        'https://support.6sense.com/docs/revvyai-in-sales-intelligence',
+}
+
+
+def _official_fallback_for(url):
+    parsed = urllib.parse.urlsplit(url)
+    return _OFFICIAL_FALLBACKS.get((parsed.hostname, parsed.path.rstrip('/')))
+
 def allowed(url):
     p=urllib.parse.urlsplit(url)
     if p.scheme!='https' or not p.hostname or p.username or p.password or p.port not in (None,443):
@@ -64,7 +78,7 @@ class PageParser(HTMLParser):
         if self.scope:self.main.append(data.strip())
 
 
-def fetch(url, *, max_bytes=3000000,max_chars=75000,timeout=20):
+def fetch(url, *, max_bytes=3000000,max_chars=75000,timeout=20, _allow_fallback=True):
     if not 1024<=max_bytes<=8000000 or not 100<=max_chars<=100000:raise ValueError('Invalid extraction limits')
     out={'url':url,'provider':'native_python','status':'failed','text':'','javascript_rendered':False}
     start=time.monotonic()
@@ -87,6 +101,21 @@ def fetch(url, *, max_bytes=3000000,max_chars=75000,timeout=20):
             out.update(status='extracted' if len(text)>=80 else 'insufficient_text',title=title,text=text[:max_chars],text_chars=min(len(text),max_chars),fetched_bytes=len(data),truncated=download_truncated or len(text)>max_chars,text_sha256=hashlib.sha256(text[:max_chars].encode()).hexdigest(),elapsed_ms=round((time.monotonic()-start)*1000))
     except urllib.error.HTTPError as e:
         out.update(http_status=e.code,status='restricted' if e.code in (401,402,403,451) else 'rate_limited' if e.code==429 else 'failed',error='Publisher HTTP '+str(e.code))
+        if e.code == 403 and _allow_fallback:
+            alternative_url = _official_fallback_for(url)
+            if alternative_url:
+                substitute = fetch(alternative_url, max_bytes=max_bytes,
+                                   max_chars=max_chars, timeout=timeout,
+                                   _allow_fallback=False)
+                if substitute['status'] == 'extracted':
+                    substitute.update(url=url, original_url=url,
+                                      original_http_status=403,
+                                      fallback_source_url=alternative_url,
+                                      source_type='official_documentation_fallback',
+                                      fallback_used=True)
+                    return substitute
+                out.update(fallback_attempted_url=alternative_url,
+                           fallback_status=substitute['status'])
     except Exception as e:out['error']=type(e).__name__+': '+str(e)
     return out
 
