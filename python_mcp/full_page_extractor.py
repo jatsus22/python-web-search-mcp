@@ -1,4 +1,4 @@
-"""Direct, bounded Python webpage extraction. Standard library only; no external scraper."""
+"""Direct, bounded Python webpage extraction. Trafilatura main-content extraction with Selectolax fallback."""
 import concurrent.futures
 import hashlib
 import threading
@@ -11,6 +11,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
+import trafilatura
+from selectolax.lexbor import LexborHTMLParser as FastHTMLParser
 
 
 _DNS_CACHE={}
@@ -96,7 +98,20 @@ def fetch(url, *, max_bytes=3000000,max_chars=75000,timeout=20, _allow_fallback=
             title=' '.join(parser.title).strip()
             if title.lower().startswith(('just a moment','access denied','captcha','sign in','attention required')):
                 return dict(out,status='restricted',title=title,error='Publisher challenge or login page')
-            text=content if 'text/plain' in kind else ' '.join(parser.main or parser.parts)
+            extractor = 'plain_text'
+            if 'text/plain' in kind:
+                text = content
+            else:
+                text = trafilatura.extract(content, url=response.url, include_tables=True, include_links=True, include_comments=False, favor_recall=True) or ''
+                extractor = 'trafilatura'
+                if len(text.strip()) < 80:
+                    tree = FastHTMLParser(content)
+                    for node in tree.css('script,style,nav,header,footer,aside,form,noscript,svg'):
+                        node.decompose()
+                    main = tree.css_first('article') or tree.css_first('main') or tree.body
+                    text = main.text(separator=' ', strip=True) if main else ' '.join(parser.main or parser.parts)
+                    extractor = 'selectolax'
+            out['extractor'] = extractor
             text=' '.join(text.split())
             out.update(status='extracted' if len(text)>=80 else 'insufficient_text',title=title,text=text[:max_chars],text_chars=min(len(text),max_chars),fetched_bytes=len(data),truncated=download_truncated or len(text)>max_chars,text_sha256=hashlib.sha256(text[:max_chars].encode()).hexdigest(),elapsed_ms=round((time.monotonic()-start)*1000))
     except urllib.error.HTTPError as e:
@@ -133,3 +148,4 @@ if __name__=='__main__':
         pages=batch(request['urls'],request.get('max_chars',15000));result={'pages':pages,'attempted':len(pages),'extracted':sum(p['status']=='extracted' for p in pages),'concurrency':4}
     else:result=fetch(request['url'],max_chars=request.get('max_chars',75000),max_bytes=request.get('max_bytes',3000000),timeout=request.get('timeout',20))
     print(json.dumps(result,ensure_ascii=False))
+
