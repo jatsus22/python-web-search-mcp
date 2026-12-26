@@ -198,10 +198,11 @@ async def bearer_auth(request: Request, call_next):
         context7 = os.getenv('CONTEXT7_SCRAPER_TOKEN', '') if request.url.path == '/extract' else ''
         yep = os.getenv('YEP_SCRAPER_TOKEN', '') if request.url.path == '/extract' else ''
         spider = os.getenv('SPIDER_SCRAPER_TOKEN', '') if request.url.path == '/extract' else ''
-        if not expected and not upgraded and not tavily and not you and not serper and not context7 and not yep and not spider:
+        jina = os.getenv('JINA_SCRAPER_TOKEN', '') if request.url.path == '/extract' else ''
+        if not expected and not upgraded and not tavily and not you and not serper and not context7 and not yep and not spider and not jina:
             return JSONResponse({'error': 'SCRAPER_SERVICE_TOKEN is not configured'}, status_code=503)
         actual = request.headers.get('authorization', '')
-        if not any(token and secrets.compare_digest(actual, 'Bearer ' + token) for token in (expected, upgraded, tavily, you, serper, context7, yep, spider)):
+        if not any(token and secrets.compare_digest(actual, 'Bearer ' + token) for token in (expected, upgraded, tavily, you, serper, context7, yep, spider, jina)):
             return JSONResponse({'error': 'Unauthorized'}, status_code=401)
     return await call_next(request)
 
