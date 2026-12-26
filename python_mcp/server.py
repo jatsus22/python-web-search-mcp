@@ -200,12 +200,13 @@ async def bearer_auth(request: Request, call_next):
         spider = os.getenv('SPIDER_SCRAPER_TOKEN', '') if request.url.path == '/extract' else ''
         jina = os.getenv('JINA_SCRAPER_TOKEN', '') if request.url.path == '/extract' else ''
         hasdata = os.getenv('HASDATA_SCRAPER_TOKEN', '') if request.url.path == '/extract' else ''
+        ref_tools = os.getenv('REF_SCRAPER_TOKEN', '') if request.url.path == '/extract' else ''
         unply = os.getenv('UNPLY_SCRAPER_TOKEN', '') if request.url.path == '/extract' else ''
         context_dev = os.getenv('CONTEXT_DEV_SCRAPER_TOKEN', '') if request.url.path == '/extract' else ''
-        if not expected and not upgraded and not tavily and not you and not serper and not context7 and not yep and not spider and not jina and not hasdata and not context_dev and not unply:
+        if not expected and not upgraded and not tavily and not you and not serper and not context7 and not yep and not spider and not jina and not hasdata and not context_dev and not unply and not ref_tools:
             return JSONResponse({'error': 'SCRAPER_SERVICE_TOKEN is not configured'}, status_code=503)
         actual = request.headers.get('authorization', '')
-        if not any(token and secrets.compare_digest(actual, 'Bearer ' + token) for token in (expected, upgraded, tavily, you, serper, context7, yep, spider, jina, hasdata, context_dev, unply)):
+        if not any(token and secrets.compare_digest(actual, 'Bearer ' + token) for token in (expected, upgraded, tavily, you, serper, context7, yep, spider, jina, hasdata, context_dev, unply, ref_tools)):
             return JSONResponse({'error': 'Unauthorized'}, status_code=401)
     return await call_next(request)
 
