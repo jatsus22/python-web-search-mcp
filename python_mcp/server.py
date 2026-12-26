@@ -192,10 +192,11 @@ async def bearer_auth(request: Request, call_next):
     expected = os.getenv('SCRAPER_SERVICE_TOKEN', '')
     if request.url.path.startswith(('/mcp', '/extract')):
         upgraded = os.getenv('ENHANCED_SCRAPER_TOKEN', '')
-        if not expected and not upgraded:
+        tavily = os.getenv('TAVILY_SCRAPER_TOKEN', '') if request.url.path == '/extract' else ''
+        if not expected and not upgraded and not tavily:
             return JSONResponse({'error': 'SCRAPER_SERVICE_TOKEN is not configured'}, status_code=503)
         actual = request.headers.get('authorization', '')
-        if not any(token and secrets.compare_digest(actual, 'Bearer ' + token) for token in (expected, upgraded)):
+        if not any(token and secrets.compare_digest(actual, 'Bearer ' + token) for token in (expected, upgraded, tavily)):
             return JSONResponse({'error': 'Unauthorized'}, status_code=401)
     return await call_next(request)
 
